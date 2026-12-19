@@ -1,0 +1,38 @@
+[project]
+name = "kg-diet-compiler"
+version = "1.0.0"
+description = "Knowledge-graph-to-optimisation compiler for personalized diet planning"
+authors = [
+    {name = "AKASH SUJITH", email = "asujith16@gmail.com"}
+]
+license = "MIT"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "pulp>=2.8,<3.0",      # PuLP 2.x ships the CBC binary; PuLP 3 does not (needed for --solver cbc)
+    "neo4j>=5.20",
+    "ortools>=9.10",       # CP-SAT back end
+    "highspy==1.12.0",     # pulp's pulp.HiGHS backend; pinned to match ortools' bundled HiGHS 1.12.0 (ABI)
+    "scipy>=1.11",         # exact McNemar, Wilcoxon (src/kgdiet/stats.py)
+    "rdflib (>=7.6.0,<8.0.0)",   # only to rebuild data/gold/foodon_closure.csv from the FoodOn OWL file
+    "tqdm (>=4.70.1,<5.0.0)",
+]
+
+[project.scripts]
+kgdiet = "kgdiet.cli:main"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+packages = [{ include = "kgdiet", from = "src" }]
+
+[tool.poetry.group.dev.dependencies]
+pytest = "*"
+
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

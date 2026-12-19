@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it."
+title: "kg-diet-compiler: a knowledge-graph-to-optimisation compiler for personalised diet planning"
+type: software
+authors:
+  - given-names: "Akash"
+    family-names: "Sujith"
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/akash1095/kg-diet-compiler"

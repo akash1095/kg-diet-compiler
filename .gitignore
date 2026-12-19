@@ -1,0 +1,24 @@
+.venv/
+.vscode/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+cypher/load.cypher
+*.lp
+*.mps
+.env
+
+# raw USDA download (large; re-download from fdc.nal.usda.gov)
+data/FoodData_Central_*/
+
+results/
+
+# local secrets and Neo4j docker volumes
+neo4j/
+
+# FoodKG downloads (see scripts/load_foodkg.py)
+data/foodkg/
+
+# generated food pools for the scalability study (scripts/build_scale_pools.py)
+data_scale/
+/.idea/
