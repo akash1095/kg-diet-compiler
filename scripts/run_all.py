@@ -22,10 +22,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from kgdiet.compiler import compile_spec  # noqa: E402
-from kgdiet.experiment import (LADDER, SYSTEMS, load_profiles, paired_continuous, read_csv, run,  # noqa: E402
+from kgdiet.experiment import (LADDER, SYSTEMS, load_profiles, mcs_metrics, paired_continuous, read_csv, run,  # noqa: E402
                                summarize, summarize_conflicts, write_csv)
 from kgdiet.kg import KG  # noqa: E402
-from kgdiet.model import SolveOptions, pareto_cost_adequacy, plan  # noqa: E402
+from kgdiet.model import SolveOptions, pareto_cost_adequacy, plan, relaxed_groups  # noqa: E402
 from kgdiet.progress import progress  # noqa: E402
 from kgdiet.spec import UserSpec  # noqa: E402
 
@@ -205,7 +205,11 @@ def write_solvers(rows: list[dict], out: Path) -> None:
                 and d[k]["phi1"] is not None and ref[k]["phi1"] is not None and proven12(d[k]) and proven12(ref[k])]
         return f"{sum(abs(d[k]['phi1'] - ref[k]['phi1']) <= 1e-3 + 0.01 * abs(ref[k]['phi1']) for k in both)}/{len(both)}"
     line("same Phi1 as HiGHS where stages 1-2 are proven in both", phi_eq_proven)
-    line("all stages proven optimal", lambda sv, d: sum(bool(d[k]["proven_optimal"]) for k in keys if k in d))
+
+    def all_proven(sv, d):
+        runs = [d[k] for k in keys if k in d and d[k]["planned"]]
+        return f"{sum(all(bool(r[f'proven{i}']) for i in (1, 2, 3)) for r in runs)}/{len(runs)}"
+    line("all stages proven, runs with a plan", all_proven)
     line("median solve s", lambda sv, d: f"{med([d[k]['solve_ms'] for k in keys if k in d]) / 1000:.1f}")
     line("90th pct solve s", lambda sv, d: f"{sorted(d[k]['solve_ms'] for k in keys if k in d)[int(0.9 * (len(d) - 1))] / 1000:.1f}" if d else "—")
     line("mean cost (planned, rule-feasible)", lambda sv, d: f"{sum(d[k]['cost'] for k in feas if k in d and d[k]['planned']) / max(1, sum(1 for k in feas if k in d and d[k]['planned'])):.2f}")
@@ -233,7 +237,7 @@ def rescore(_jobs: int) -> None:
         if not path.exists():
             continue
         rows = read_csv(path)
-        changed = 0
+        changed = sets = 0
         for r in rows:
             key = (str(r["seed"] or ""), r["profile"])   # no seed: read_csv gives None, profiles give ""
             spec = UserSpec.from_dict(profs[key]).resolve(kg)
@@ -244,7 +248,12 @@ def rescore(_jobs: int) -> None:
             before = (r["svr_ext"], r["svr_leg"])
             r.update(score(spec, serv, compute_intake(kg, serv), gl, ge, cache[(key, system)]))
             changed += before != (r["svr_ext"], r["svr_leg"])
-        log(f"rescore {part}: {len(rows)} rows, {changed} verdicts changed")
+            if r["status"] == "infeasible_relaxed":
+                q = relaxed_groups(kg, compile_spec(kg, spec, SYSTEMS[system]), serv)
+                sets += " | ".join(q) != (r["correction_set"] or "")
+                r["correction_set"] = " | ".join(q)
+                r.update(mcs_metrics(spec.meta, q))
+        log(f"rescore {part}: {len(rows)} rows, {changed} verdicts changed, {sets} correction sets corrected")
         if part == "ladder":
             write_ladder(rows, RESULTS / part)
         elif part == "sensitivity":

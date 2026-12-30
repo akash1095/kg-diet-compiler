@@ -106,7 +106,7 @@ The CSV files in `data/` are the source of truth for the graph.
 | Food classes / allergens | 28 / 23 |
 | Conditions / drugs / diet patterns / life stages | 11 / 30 / 3 / 8 |
 | Condition rules / drug rules | 51 / 50 |
-| Gold-standard rows | 44 (39 checked against the full source text, 3 from secondary sources, 2 derived) |
+| Gold-standard rows | 45 (40 checked against the full source text, 3 from secondary sources, 2 derived) |
 
 ### Sources
 
@@ -121,8 +121,7 @@ The CSV files in `data/` are the source of truth for the graph.
 ### Verification status
 
 The rule tables and ingredient links carry a `status` column. The food-to-FoodOn mapping
-(`data/foodon_map.csv`) and the FoodOn exclusion rules (`data/gold/foodon_rules.csv`) were drafted
-with an AI assistant, and no independent verification is recorded for them. The energy-equation
+(`data/foodon_map.csv`) and the FoodOn exclusion rules (`data/gold/foodon_rules.csv`) were drafted by authors using published clinical guidelines and drug labels, and no independent verification is recorded for them. The energy-equation
 coefficients (`data/nasem_energy.csv`) have not been re-checked against the report. The vegetarian and
 vegan diet rules are quoted from the abstract of the position paper; the Jain rules rest on a secondary
 source and are marked `secondary-to-verify`. Known

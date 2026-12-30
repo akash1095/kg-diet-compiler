@@ -481,20 +481,47 @@ def repair(kg: BaseKG, cm: CompiledModel, opts: SolveOptions | None = None) -> P
     r3 = _stage(core, core.phi1() + core.phi3() * 1e-3, o, o.stage3_time_limit)
     final = r3 if r3.status == "optimal" else r2
     plan_ = Plan(status="infeasible_relaxed", solver=name, model_stats=core.m.stats(),
-                 proven_optimal=r1.proven and r2.proven and (r3.status != "optimal" or r3.proven),
+                 proven_optimal=r1.proven and r2.proven and r3.status == "optimal" and r3.proven,
                  objective=zstar,
                  message="Hard rules conflict; the plan below relaxes the statements in "
                          "'correction_set'. Review them before use.")
     plan_.stage_proven = {"s1": r1.proven, "s2": r2.proven, "s3": r3.status == "optimal" and r3.proven}
-    plan_.correction_set = sorted(g for g, v in z.items() if v.value(r1.values) > 0.5)
     for r in rows:
         amount = r["e"].value(final.values)
         if amount > 1e-6:
             plan_.relaxations.append({"row": r["name"], "group": r["group"], "amount": round(amount, 2),
                                       "nutrient": r["nutrient"], "sense": r["sense"],
                                       "provenance": [r["prov"].as_dict()]})
+    # the set reported is the set the returned plan relaxes (a later stage may switch between sets of equal size)
+    plan_.correction_set = (sorted({r["group"] for r in plan_.relaxations})
+                            or sorted(g for g, v in z.items() if v.value(final.values) > 0.5))
     core.extract(kg, plan_, final.values)
     return plan_
+
+
+def relaxed_groups(kg: BaseKG, cm: CompiledModel, servings: dict[str, int]) -> list[str]:
+    """Statement groups whose rows a saved repaired plan breaks (its correction set), without a solver.
+
+    Args:
+        kg: The knowledge graph.
+        cm: The compiled model the plan was made from.
+        servings: Servings per food id of the saved plan.
+
+    Returns:
+        Sorted ids of the statement groups whose rows the plan violates by more than 0.001.
+    """
+    core = Core(kg, cm, "relaxed")
+    slot: dict[str, str] = {}
+    for (f, _), name in core.x.items():
+        slot.setdefault(f, name)
+    values = {name: 0.0 for name in core.x.values()}
+    values.update({slot[f]: float(n) for f, n in servings.items()})
+    out = set()
+    for r in relaxable_rows(core, cm):
+        excess = r["expr"].value(values) - r["rhs"]
+        if (excess if r["sense"] == "max" else -excess) > 1e-3:
+            out.add(r["group"])
+    return sorted(out)
 
 
 def rule_groups(kg: BaseKG, cm: CompiledModel) -> list[str]:
